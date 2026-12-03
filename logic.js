@@ -31,6 +31,7 @@ const EX = {
   rev_kh: { n: 'Vorgebeugte KH-Reverse-Flys', g: 'hinten', m: 'rear', inc: 2.5 },
   hs_incl: { n: 'Iso-Lateral Incline (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'] },
   hs_incl2: { n: 'Iso-Lateral Incline (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'] },
+  bench_lh: { n: 'Bankdrücken Langhantel', g: 'brust_dr', m: 'chest', m2: ['tri'], inc: 2.5 },
   hs_bench: { n: 'Iso-Lateral Bench (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'] },
   hs_bench2: { n: 'Iso-Lateral Bench (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'] },
   mp_incl: { n: 'Schrägbankdrücken Multipresse', g: 'brust_dr', m: 'chest', m2: ['tri'] },
@@ -40,6 +41,7 @@ const EX = {
   butterfly: { n: 'Butterfly-Maschine', g: 'brust_iso', m: 'chest' },
   sd_masch: { n: 'Schulterdrücken (Hammer Strength)', g: 'schulterdr', m: 'front', m2: ['tri'] },
   sd_kh: { n: 'Schulterdrücken Kurzhanteln', g: 'schulterdr', m: 'front', m2: ['tri'], inc: 2.5 },
+  front_kabel: { n: 'Frontheben am Kabel', g: 'front', m: 'front', inc: 0.625 },
   mp_sd: { n: 'Schulterdrücken Multipresse', g: 'schulterdr', m: 'front', m2: ['tri', 'side'] },
   lat_einarm: { n: 'Latzug einarmig am Kabel', g: 'lat', m: 'back', m2: ['bi'] },
   lat_breit: { n: 'Latzug breit', g: 'lat', m: 'back', m2: ['bi'] },
@@ -54,6 +56,7 @@ const EX = {
   pend_so: { n: 'Pendulum / V-Squat', g: 'quads_dr', m: 'quads' },
   presse: { n: 'Beinpresse', g: 'quads_dr', m: 'quads', inc: 5 },
   presse_tief: { n: 'Beinpresse, Füße tief', g: 'quads_dr', m: 'quads', inc: 5 },
+  presse_schraeg: { n: 'Schräge Beinpresse', g: 'quads_dr', m: 'quads', inc: 5 },
   presse_so: { n: 'Beinpresse, Füße hoch', g: 'quads_dr', m: 'quads', m2: ['hams'], inc: 5 },
   strecker: { n: 'Beinstrecker', g: 'quads_iso', m: 'quads' },
   bb_sitz: { n: 'Beinbeuger sitzend', g: 'hams', m: 'hams' },
@@ -77,56 +80,56 @@ const EX = {
 };
 
 // Bei jeder Änderung am Startplan hochzählen, dann übernimmt die App den neuen Plan beim Start
-const PLAN_V = 13;
+const PLAN_V = 14;
 // Rolle: main = schwere Hauptübung (1–2 im Tank), comp = Grundübung (1–2 im Tank), iso = bis zum Versagen
 const REST = { main: 180, comp: 120, iso: 90 };
 const KNEE = 'Nur so tief, wie das Knie es mag';
 // Block 1 ab November 2026: [id, Sätze, Wdh. von, bis, Rolle, Lengthened Partials im letzten Satz, Hinweis]
 const PLAN_RAW = {
   obA: ['Oberkörper A', 'Schrägbank-Fokus: Brust, Rücken, Seitheben, Arme', [
-    ['sh_kabel', 3, 10, 15, 'iso', 1, ''],
+    ['sh_kabel', 3, 12, 20, 'iso', 1, ''],
     ['hs_incl', 3, 5, 8, 'main', 0, 'Gewicht pro Seite'],
     ['tbar', 3, 5, 8, 'main', 0, 'Enger Griff'],
     ['hs_bench2', 3, 6, 10, 'comp', 0, 'Gewicht pro Seite'],
     ['lat_breit', 3, 6, 10, 'comp', 0, ''],
-    ['pullover', 2, 10, 15, 'iso', 1, 'Arme fast gestreckt, oben weit in die Dehnung'],
-    ['kabel_fly', 2, 10, 15, 'iso', 1, 'Von oben nach unten ziehen (untere Brust)'],
-    ['curl_schraeg', 2, 8, 12, 'iso', 1, 'Gewicht pro Hantel'],
-    ['tri_einarm', 2, 10, 15, 'iso', 0, '']]],
-  beinA: ['Beine A', 'Quads, Beinbeuger, Waden, unterer Rücken', [
-    ['pend_do', 3, 5, 8, 'main', 0, KNEE],
-    ['bb_sitz', 3, 10, 15, 'iso', 1, ''],
-    ['presse_tief', 3, 8, 12, 'comp', 0, 'Füße tief und eng'],
-    ['strecker', 3, 10, 15, 'iso', 1, ''],
-    ['waden_steh', 3, 10, 15, 'iso', 1, 'Beine gestreckt, unten 2 s halten'],
-    ['rstr', 2, 10, 15, 'iso', 0, ''],
-    ['crunch', 3, 10, 15, 'iso', 0, 'Letzter Satz: Dropsatz erlaubt, nur den ersten Teil eintragen']]],
-  arme: ['Schultern + Arme', 'Seitliche und hintere Schulter, Bizeps, Trizeps', [
-    ['sm_masch', 4, 10, 15, 'iso', 1, ''],
+    ['pullover', 2, 12, 20, 'iso', 1, 'Arme fast gestreckt, oben weit in die Dehnung'],
+    ['kabel_fly', 2, 12, 20, 'iso', 1, 'Von oben nach unten ziehen (untere Brust)'],
+    ['curl_schraeg', 2, 12, 20, 'iso', 1, 'Gewicht pro Hantel'],
+    ['tri_einarm', 2, 12, 20, 'iso', 0, '']]],
+  beinA: ['Beine A', 'Quads, Beinbeuger, Waden, unterer Rücken, Bauch', [
+    ['presse_schraeg', 4, 6, 10, 'main', 0, 'Gewicht pro Seite'],
+    ['bb_sitz', 3, 12, 20, 'iso', 1, ''],
+    ['strecker', 3, 12, 20, 'iso', 1, ''],
+    ['waden_steh', 3, 12, 20, 'iso', 1, 'Beine gestreckt, unten 2 s halten'],
+    ['rstr', 2, 12, 20, 'iso', 0, ''],
+    ['crunch', 3, 12, 20, 'iso', 0, 'Letzter Satz: Dropsatz erlaubt, nur den ersten Teil eintragen']]],
+  arme: ['Schultern + Arme', 'Seitliche, vordere und hintere Schulter, Bizeps, Trizeps', [
+    ['sm_masch', 4, 12, 20, 'iso', 1, ''],
     ['mp_sd', 3, 6, 10, 'comp', 0, 'Gewicht pro Seite, ohne Stange'],
-    ['sh_kabel', 3, 10, 15, 'iso', 1, ''],
-    ['rev_kabel', 3, 10, 15, 'iso', 0, ''],
-    ['rev_kh', 2, 10, 15, 'iso', 0, 'Gewicht pro Hantel'],
-    ['scott', 3, 8, 12, 'iso', 1, ''],
-    ['tri_oh', 3, 10, 15, 'iso', 1, ''],
-    ['sz_reverse', 2, 10, 15, 'iso', 0, 'Obergriff'],
-    ['tri_sz', 2, 10, 15, 'iso', 0, '']]],
-  beinB: ['Beine B', 'Beinbeuger, Quads, Waden, Adduktoren', [
-    ['pend_so', 3, 8, 12, 'comp', 0, KNEE],
+    ['sh_kabel', 3, 12, 20, 'iso', 1, ''],
+    ['front_kabel', 2, 12, 20, 'iso', 0, 'Arm fast gestreckt bis Augenhöhe'],
+    ['rev_kabel', 3, 12, 20, 'iso', 0, ''],
+    ['rev_kh', 2, 12, 20, 'iso', 0, 'Gewicht pro Hantel'],
+    ['scott', 3, 12, 20, 'iso', 1, ''],
+    ['tri_oh', 3, 12, 20, 'iso', 1, ''],
+    ['sz_reverse', 2, 12, 20, 'iso', 0, 'Obergriff'],
+    ['tri_sz', 2, 12, 20, 'iso', 0, '']]],
+  beinB: ['Beine B', 'Beinbeuger, Quads, Waden, Adduktoren, Bauch', [
     ['rdl', 3, 6, 10, 'main', 0, 'Gewicht pro Hantel, Zughilfen'],
-    ['bb_sitz', 4, 10, 15, 'iso', 1, ''],
-    ['strecker', 2, 10, 15, 'iso', 1, ''],
-    ['waden', 3, 10, 15, 'iso', 1, 'Beine angewinkelt, unten 2 s halten'],
-    ['adduktoren', 2, 10, 15, 'iso', 0, ''],
-    ['beinheben', 3, 10, 15, 'iso', 0, 'Frei hängend an der Stange, ohne Gewicht. Becken einrollen, nicht schwingen']]],
-  obB: ['Oberkörper B', 'Flach-Fokus: Brust, Rücken, Seitheben, hintere Schulter', [
-    ['sm_masch', 3, 10, 15, 'iso', 1, ''],
-    ['hs_bench', 3, 5, 8, 'main', 0, 'Gewicht pro Seite'],
+    ['bb_sitz', 4, 12, 20, 'iso', 1, ''],
+    ['presse_tief', 3, 8, 12, 'comp', 0, 'Füße tief und eng'],
+    ['strecker', 2, 12, 20, 'iso', 1, ''],
+    ['waden', 3, 12, 20, 'iso', 1, 'Beine angewinkelt, unten 2 s halten'],
+    ['adduktoren', 2, 12, 20, 'iso', 0, ''],
+    ['beinheben', 3, 12, 20, 'iso', 0, 'Frei hängend an der Stange, ohne Gewicht. Becken einrollen, nicht schwingen']]],
+  obB: ['Oberkörper B', 'Bankdrücken: Brust, Rücken, Seitheben, hintere Schulter', [
+    ['sm_masch', 3, 12, 20, 'iso', 1, ''],
+    ['bench_lh', 3, 5, 8, 'main', 0, 'Gesamtgewicht inkl. Stange. Mit Sicherung oder Partner'],
     ['row_masch', 4, 6, 10, 'comp', 0, 'Gewicht pro Seite, breiter Griff'],
     ['hs_incl2', 3, 6, 10, 'comp', 0, 'Gewicht pro Seite'],
     ['lat_einarm', 4, 8, 12, 'comp', 0, 'Ellbogen Richtung Hüfte'],
-    ['kabel_fly', 2, 10, 15, 'iso', 1, 'Von unten nach oben ziehen (obere Brust)'],
-    ['rev_kabel', 2, 10, 15, 'iso', 0, '']]],
+    ['kabel_fly', 2, 12, 20, 'iso', 1, 'Von unten nach oben ziehen (obere Brust)'],
+    ['rev_kabel', 2, 12, 20, 'iso', 0, '']]],
   pushA: ['Push A', 'Urlaub: Brust schwer, Seitheben, Trizeps', [
     ['hs_incl', 4, 5, 8, 'main', 0, 'Gewicht pro Seite'],
     ['hs_bench2', 3, 6, 10, 'comp', 0, 'Gewicht pro Seite'],
@@ -275,8 +278,21 @@ function nextPlan(e, h, inc, o = {}) {
   const planR = i => cl(tgtR(at(last, i)) != null ? tgtR(at(last, i)) : at(got, i));
   const prevBad = h[1] && h[1].ex[e.id] && sessStatus(h[1].ex[e.id]) === 'bad';
   if (st === 'bad' && !prevBad) return { w: planW, reps: Array.from({ length: n }, (_, i) => planR(i)), tag: 'again' };
-  if (o.bw && last.length >= Math.min(n, 2) && got.slice(0, n).every(r => r >= e.hi)) return { w, reps: fill(e.hi), tag: 'bwmax' };
-  if (last.length >= Math.min(n, 2) && got.slice(0, n).every(r => r >= e.hi)) return { w: r2(w + inc), reps: fill(e.lo), tag: 'up', d: inc };
+  const top = l => l.length >= Math.min(n, 2) && l.slice(0, n).every(r => r >= e.hi);
+  if (o.bw && top(got)) return { w, reps: fill(e.hi), tag: 'bwmax' };
+  if (top(got)) {
+    if (e.role !== 'iso') return { w: r2(w + inc), reps: fill(e.lo), tag: 'up', d: inc };
+    // Isolation: erst bestätigen (zweimal in Folge alle Sätze oben), dann mehr Gewicht mit gleich schwerem Satz statt ganz unten
+    const pl = h[1] && h[1].ex[e.id], pg = pl ? pl.filter(x => Math.abs(x.w - w) < 0.01).map(x => x.r) : [];
+    if (!top(pg)) return { w, reps: fill(e.hi), tag: 'confirm' };
+    const w2 = r2(w + inc), r = Math.floor(30 * (w * (1 + (e.hi + 2) / 30) / w2 - 1) - 2);
+    return { w: w2, reps: fill(clamp(r, e.lo, e.hi - 1)), tag: 'up', d: inc };
+  }
+  // Deutlich unter der Spanne (z. B. nach Umstellung auf 12–20): leichter starten statt Wdh. hochzuziehen
+  if (w > 0 && Array.from({ length: n }, (_, i) => e.lo - at(got, i) - 1).some(x => x >= 2)) {
+    const best = Math.max(...(atW.length ? atW : last).map(x => e1(x.w, x.r, x.f))), w2 = r2(Math.max(inc, w + Math.floor((best / (1 + (e.lo + 2) / 30) - w) / inc) * inc));
+    if (w2 < w) return { w: w2, reps: fill(e.lo), tag: 'down', d: r2(w - w2) };
+  }
   if (st === 'miss') {
     // Zweimal verfehlt und dabei nicht besser geworden → leichter. Wer trotzdem zulegt, bekommt das Ziel noch mal.
     const prev = h.slice(1).find(s => sessStatus(s.ex[e.id]) !== 'bad');

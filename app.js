@@ -1,7 +1,7 @@
 'use strict';
 /* Eisenlog – Oberfläche, Speichern und Sicherung. Gerechnet wird in logic.js. */
 
-const APP_V = '3.8.1';
+const APP_V = '3.9.0';
 const LS_KEY = 'eisenlog-state';
 const DAY_MS = 864e5;
 const $ = id => document.getElementById(id);
@@ -74,6 +74,10 @@ function migrate(s) {
     for (const k of VAC_KEYS) if (!s.plan[k]) s.plan[k] = f.plan[k];
     s.ov = s.ov || {};
     for (const [dt, k] of Object.entries(VAC.days)) if (dt >= todayIso() && !(dt in s.ov)) s.ov[dt] = k;
+    s.planV = 13;
+  }
+  if (s.planV === 13 && s.plan) {
+    for (const k of DAY_KEYS) s.plan[k] = f.plan[k];
     s.planV = PLAN_V;
   }
   if (s.planV !== PLAN_V && (!s.planCustom || (s.planV || 0) < 5)) { s.plan = f.plan; s.planV = PLAN_V; s.planCustom = false; s.block = null; }
@@ -142,9 +146,15 @@ function entryOf(day, id) {
 function blockWeek(date) { return Math.floor((dateOf(date) - dateOf(S.block.start)) / (7 * DAY_MS)) + 1; }
 function isDeload(date) { return blockWeek(date) === BLOCK_WEEKS || (!!S.block.early && mondayOf(date) === S.block.early); }
 const pace = () => paceOf(S.sessions);
+// Pause = längste Lücke ohne jedes Training seit dem letzten Mal dieser Übung (Übung nur ausgelassen zählt nicht)
 function optsFor(id) {
-  const all = hist(id);
-  return { days: all.length ? Math.round((dateOf(todayIso()) - dateOf(all[0].date)) / DAY_MS) : 0, reset: needsReset(id), bw: !!(EX[id] && EX[id].bw) };
+  const all = hist(id), t = todayIso();
+  let days = 0;
+  if (all.length) {
+    const ds = [...new Set(S.sessions.map(s => s.date).filter(x => x >= all[0].date && x <= t))].sort().concat(t);
+    for (let i = 1; i < ds.length; i++) days = Math.max(days, Math.round((dateOf(ds[i]) - dateOf(ds[i - 1])) / DAY_MS));
+  }
+  return { days, reset: needsReset(id), bw: !!(EX[id] && EX[id].bw) };
 }
 function planFor(e) {
   const inc = incOf(e.id), p = nextPlan(e, histW(e.id), inc, optsFor(e.id)), k = p.w / inc;
@@ -623,6 +633,7 @@ function tagHTML(p) {
     : t === 'reset' ? '<span class="tag down">Hängt: 10 % leichter, volle Spanne</span>'
     : t === 'deload' ? '<span class="tag new">Entlastung</span>'
     : t === 'new' ? '<span class="tag new">Erstes Mal</span>'
+    : t === 'confirm' ? '<span class="tag new">Bestätigen: alle Sätze nochmal oben, dann mehr Gewicht</span>'
     : t === 'bwmax' ? '<span class="tag up">Oben angekommen: langsamer ablassen oder Beine gestreckter</span>' : '';
 }
 function planHTML(D, id) {
@@ -706,7 +717,7 @@ function renderSummary(s) {
     if (!h.length || h[0].id !== s.id) continue; // „Nächstes Mal“ nur für die neueste Einheit
     if (s.deload) continue;
     const p = planFor(entryOf(k, id));
-    const ch = p.tag === 'up' ? ` (+${fw(p.d)} kg)` : p.tag === 'down' ? ` (−${fw(p.d)} kg)` : p.tag === 'hold' ? ' (nochmal)' : p.tag === 'more' ? ` (+${p.d} Wdh.)` : p.tag === 'reset' ? ' (hängt: 10 % leichter)' : '';
+    const ch = p.tag === 'up' ? ` (+${fw(p.d)} kg)` : p.tag === 'down' ? ` (−${fw(p.d)} kg)` : p.tag === 'hold' ? ' (nochmal)' : p.tag === 'more' ? ` (+${p.d} Wdh.)` : p.tag === 'reset' ? ' (hängt: 10 % leichter)' : p.tag === 'confirm' ? ' (bestätigen)' : '';
     nxt.push(`<li><span>${esc(exName(id))}</span><span class="${p.tag === 'up' || p.tag === 'more' ? 'up' : p.tag === 'down' || p.tag === 'hold' ? 'down' : ''}">${p.w == null ? '–' : fw(p.w)} kg × ${p.reps.join(' · ')}${ch}</span></li>`);
   }
   $('hero').innerHTML = `<div class="eyebrow">${dateLong(s.date)}</div><h1>${esc(dayName(k))} erledigt</h1>`;
