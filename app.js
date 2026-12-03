@@ -1,7 +1,7 @@
 'use strict';
 /* Eisenlog – Oberfläche, Speichern und Sicherung. Gerechnet wird in logic.js. */
 
-const APP_V = '3.8.0';
+const APP_V = '3.8.1';
 const LS_KEY = 'eisenlog-state';
 const DAY_MS = 864e5;
 const $ = id => document.getElementById(id);
@@ -146,7 +146,11 @@ function optsFor(id) {
   const all = hist(id);
   return { days: all.length ? Math.round((dateOf(todayIso()) - dateOf(all[0].date)) / DAY_MS) : 0, reset: needsReset(id), bw: !!(EX[id] && EX[id].bw) };
 }
-function planFor(e) { return nextPlan(e, histW(e.id), incOf(e.id), optsFor(e.id)); }
+function planFor(e) {
+  const inc = incOf(e.id), p = nextPlan(e, histW(e.id), inc, optsFor(e.id)), k = p.w / inc;
+  if (p.w && Math.abs(k - Math.round(k)) < 0.03) p.w = r2(Math.round(k) * inc); // Rundungsreste wie 7,51 → 7,5
+  return p;
+}
 // Stagnation Stufe 1: hängt seit 4 Einheiten und wurde noch nicht neu gestartet
 function needsReset(id) { return !S.stag[id] && stalled(histW(id), id); }
 // Stufe 2: nach dem Neustart 3 weitere Einheiten ohne neuen Bestwert → Tausch vorschlagen

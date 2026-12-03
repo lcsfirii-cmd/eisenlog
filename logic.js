@@ -66,7 +66,7 @@ const EX = {
   scott: { n: 'Scott-Curls Maschine', g: 'bizeps', m: 'bi' },
   curl_kabel: { n: 'Kabel-Curls', g: 'bizeps', m: 'bi' },
   hammer: { n: 'Hammercurls', g: 'bizeps', m: 'bi', inc: 2.5 },
-  sz_reverse: { n: 'SZ-Curls im Obergriff', g: 'bizeps', m: 'bi' },
+  sz_reverse: { n: 'SZ-Curls im Obergriff', g: 'bizeps', m: 'bi', inc: 2.5 },
   crunch: { n: 'Crunch-Maschine', g: 'bauch', m: 'abs' },
   beinheben: { n: 'Beinheben hängend', g: 'bauch', m: 'abs', bw: true },
   tri_oh: { n: 'Trizeps über Kopf am Kabel', g: 'trizeps', m: 'tri' },
@@ -273,9 +273,10 @@ function nextPlan(e, h, inc, o = {}) {
   const st = sessStatus(last);
   const planW = workWeight(last.map(x => ({ w: tgtW(x) != null ? tgtW(x) : x.w })));
   const planR = i => cl(tgtR(at(last, i)) != null ? tgtR(at(last, i)) : at(got, i));
-  if (st === 'bad') return { w: planW, reps: Array.from({ length: n }, (_, i) => planR(i)), tag: 'again' };
-  if (o.bw && last.length >= Math.min(n, 2) && got.every(r => r >= e.hi)) return { w, reps: fill(e.hi), tag: 'bwmax' };
-  if (last.length >= Math.min(n, 2) && got.every(r => r >= e.hi)) return { w: r2(w + inc), reps: fill(e.lo), tag: 'up', d: inc };
+  const prevBad = h[1] && h[1].ex[e.id] && sessStatus(h[1].ex[e.id]) === 'bad';
+  if (st === 'bad' && !prevBad) return { w: planW, reps: Array.from({ length: n }, (_, i) => planR(i)), tag: 'again' };
+  if (o.bw && last.length >= Math.min(n, 2) && got.slice(0, n).every(r => r >= e.hi)) return { w, reps: fill(e.hi), tag: 'bwmax' };
+  if (last.length >= Math.min(n, 2) && got.slice(0, n).every(r => r >= e.hi)) return { w: r2(w + inc), reps: fill(e.lo), tag: 'up', d: inc };
   if (st === 'miss') {
     // Zweimal verfehlt und dabei nicht besser geworden → leichter. Wer trotzdem zulegt, bekommt das Ziel noch mal.
     const prev = h.slice(1).find(s => sessStatus(s.ex[e.id]) !== 'bad');
