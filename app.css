@@ -252,3 +252,8 @@ button.hd{padding:4px 0;border-radius:10px}
 .bi{display:grid;grid-template-columns:1fr 44px 44px;gap:6px;align-items:center}
 .bi>button:not(.mi){height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:22px}
 .bi>button:disabled{opacity:.35}
+.warm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.wl{font-weight:600;margin-right:2px}
+.wb{border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--surface);font-size:13px;font-variant-numeric:tabular-nums}
+.wb.on{background:var(--done-soft);border-color:transparent;color:var(--done);text-decoration:line-through}
+.meta .over{color:var(--warn);font-weight:700}

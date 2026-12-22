@@ -1,7 +1,7 @@
 'use strict';
 /* Eisenlog – Oberfläche, Speichern und Sicherung. Gerechnet wird in logic.js. */
 
-const APP_V = '3.9.0';
+const APP_V = '4.0.0';
 const LS_KEY = 'eisenlog-state';
 const DAY_MS = 864e5;
 const $ = id => document.getElementById(id);
@@ -13,8 +13,8 @@ const fw = w => w == null ? '–' : String(r2(w)).replace('.', ',');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WDN = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const WDS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const SHORT = { obA: 'Ober A', beinA: 'Beine A', arme: 'Schulter', beinB: 'Beine B', obB: 'Ober B', pushA: 'Push A', pullA: 'Pull A', pushB: 'Push B', pullB: 'Pull B' };
-const OLD_DAYS = { ober: 'Oberkörper', unter: 'Unterkörper', push: 'Push', pull: 'Pull', beine: 'Beine' };
+const SHORT = { ober: 'Ober', unter: 'Unter', push: 'Push', pull: 'Pull', beine: 'Beine' };
+const OLD_DAYS = { obA: 'Oberkörper A', beinA: 'Beine A', arme: 'Schultern + Arme', beinB: 'Beine B', obB: 'Oberkörper B', pushA: 'Push A', pullA: 'Pull A', pushB: 'Push B', pullB: 'Pull B' };
 const BLOCK_WEEKS = 6; // 5 Wochen Aufbau + 1 Entlastungswoche
 const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_GO = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
@@ -76,10 +76,8 @@ function migrate(s) {
     for (const [dt, k] of Object.entries(VAC.days)) if (dt >= todayIso() && !(dt in s.ov)) s.ov[dt] = k;
     s.planV = 13;
   }
-  if (s.planV === 13 && s.plan) {
-    for (const k of DAY_KEYS) s.plan[k] = f.plan[k];
-    s.planV = PLAN_V;
-  }
+  if (s.planV === 13 && s.plan) s.planV = 14;
+  if (s.planV === 14 && s.plan) { s.plan = f.plan; s.planCustom = false; s.block = { n: ((s.block && s.block.n) || 0) + 1, start: mondayOf(todayIso()), early: '' }; s.planV = PLAN_V; } // Dezember 2026: 2 Sätze, nur Maschinen und Kabel
   if (s.planV !== PLAN_V && (!s.planCustom || (s.planV || 0) < 5)) { s.plan = f.plan; s.planV = PLAN_V; s.planCustom = false; s.block = null; }
   if (s.ov) for (const d of Object.keys(s.ov)) if (s.ov[d] && !DAY_KEYS.includes(s.ov[d]) && !VAC_KEYS.includes(s.ov[d])) delete s.ov[d];
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
@@ -453,13 +451,11 @@ function rollBlock() {
   if (S.draft && !S.draft.touched) S.draft = null;
   save();
 }
-function dayMinutes(k, extra) {
-  const x = S.plan[k].x;
-  return estMinutes(x.reduce((a, e) => a + e.s, 0) + (extra || 0), x.length, pace());
-}
+function dayMinutes(k, extra) { return estPlan(S.plan[k].x.concat(extra || [])); }
 // Punkt 9: Muskel überall stärker geworden → +1 Satz (Schultern zuerst), schwächer geworden → −1 Satz
 function adjustVolume() {
-  const start = S.block.start, ms = muscleSets(S.plan), out = [];
+  const start = S.block.start, ms = muscleSets(S.plan), out = [], used = new Set(), usedN = new Set();
+  for (const k of DAY_KEYS) for (const e of S.plan[k].x) { used.add(e.id); usedN.add(exName(e.id)); }
   const trend = id => {
     const ser = eSeries(histW(id), id).filter(p => p.s.date >= start);
     return ser.length >= 2 ? ser[ser.length - 1].v / ser[0].v : null;
@@ -469,12 +465,20 @@ function adjustVolume() {
     for (const k of DAY_KEYS) for (const e of S.plan[k].x) if (EX[e.id] && EX[e.id].m === m) exs.push({ k, e });
     const tr = [...new Set(exs.map(x => x.e.id))].map(trend).filter(v => v != null);
     if (!tr.length) continue;
-    if (tr.every(v => v > 1.01) && ms[m] + 1 <= hi) {
-      const c = exs.filter(x => x.e.s < 5 && dayMinutes(x.k, 1) <= 90).sort((a, b) => a.e.s - b.e.s)[0];
-      if (c) { c.e.s++; ms[m]++; out.push(`+1 Satz ${exName(c.e.id)} (${dayName(c.k)})`); }
-    } else if (tr.some(v => v < 0.98) && ms[m] - 1 >= lo) {
-      const c = exs.filter(x => x.e.s > 2).sort((a, b) => b.e.s - a.e.s)[0];
-      if (c) { c.e.s--; ms[m]--; out.push(`−1 Satz ${exName(c.e.id)} (${dayName(c.k)})`); }
+    // Mehr Volumen = neue Übung mit 2 Sätzen aus dem Pool (neuer Winkel), nur wenn die 90 Minuten passen
+    if (tr.every(v => v > 1.01) && ms[m] + SETS <= hi) {
+      const pick = Object.keys(EX).find(id => { const x = EX[id]; return x.m === m && x.r && !x.free && !x.dup && !x.off && !used.has(id) && !usedN.has(x.n); });
+      if (!pick) continue;
+      const [plo, phi, role, rest] = EX[pick].r, ne = { id: pick, s: SETS, lo: plo, hi: phi, role, rest, lp: false, h: 'Neu in diesem Block', add: true };
+      const days = [...new Set(exs.map(x => x.k))].filter(k => dayMinutes(k, [ne]) <= 90).sort((a, b) => dayMinutes(a) - dayMinutes(b));
+      if (!days.length) continue;
+      const x = S.plan[days[0]].x;
+      x.splice(x.map(e => EX[e.id] && EX[e.id].m).lastIndexOf(m) + 1, 0, ne);
+      used.add(pick); usedN.add(EX[pick].n); ms[m] += SETS;
+      out.push(`+ ${EX[pick].n}, ${SETS} Sätze (${dayName(days[0])})`);
+    } else if (tr.some(v => v < 0.98) && ms[m] - SETS >= lo) {
+      const c = exs.filter(x => x.e.add).pop(); // nur Übungen, die ein Block dazugegeben hat
+      if (c) { S.plan[c.k].x.splice(S.plan[c.k].x.indexOf(c.e), 1); ms[m] -= SETS; out.push(`− ${exName(c.e.id)} (${dayName(c.k)})`); }
     }
   }
   if (out.length) S.planCustom = true;
@@ -587,10 +591,10 @@ function renderTraining(D) {
     total += ss.length;
     done += ss.filter(s => s.done).length;
   }
-  const min = Math.round(estMinutes(total, ids.length, pace()) / 5) * 5, wk = blockWeek(D.date);
+  const min = estPlan(ids.map(id => ({ ...entryOf(D.day, id), s: D.ex[id].sets.length }))), wk = blockWeek(D.date);
   $('hero').innerHTML = `<div class="eyebrow">${WDN[dateOf(D.date).getDay()]} · heute · Block ${S.block.n}, Woche ${Math.min(wk, BLOCK_WEEKS)}/${BLOCK_WEEKS}</div><h1>${esc(dayName(D.day))}</h1>
     <p>${D.deload ? '<b>Entlastungswoche:</b> halbe Sätze, 10 % leichter. Nicht bis ans Limit.' : esc((S.plan[D.day] && S.plan[D.day].f) || '')}</p>
-    <div class="meta"><span><strong>${ids.length}</strong> Übungen</span><span><strong>${total}</strong> Sätze</span><span>ca. <strong>${min}</strong> Min</span><span><strong>${done}/${total}</strong> erledigt</span></div>
+    <div class="meta"><span><strong>${ids.length}</strong> Übungen</span><span><strong>${total}</strong> Sätze</span><span>ca. <strong>${min}</strong> Min</span>${min > 90 ? '<span class="over">über 90 Min</span>' : ''}<span><strong>${done}/${total}</strong> erledigt</span></div>
     <div class="bar"><div style="width:${total ? done / total * 100 : 0}%"></div></div>
     <button class="link" data-act="picktoggle">${V.pick ? 'Doch nicht tauschen' : 'Heute was anderes trainieren?'}</button>`;
   const nx = nextSet(D);
@@ -615,7 +619,7 @@ function exCard(D, id, ix, nx, isFirst) {
       <div class="exm"><span>${x.sets.length} × ${e.lo}–${e.hi}</span><span>Pause ${restTxt(e.rest)}</span>${tagHTML(x)}</div>
       <p class="hint">${esc(hint)}</p>${swap}</div>
     <div class="plan" id="pl-${id}">${planHTML(D, id)}</div>
-    ${isFirst ? `<div class="warm" id="wu-${id}">${warmHTML(id, x)}</div>` : ''}
+    <div class="warm" id="wu-${id}">${warmHTML(id, x)}</div>
     <div class="sets">${x.sets.map((s, i) => rowHTML(D, id, i, nx)).join('')}</div>
     <div class="exf"><button class="add" data-act="addset" data-id="${id}">+ Satz</button></div>
   </article>`;
@@ -642,10 +646,13 @@ function planHTML(D, id) {
   if (tgt) return `${last}<span class="now">Ziel heute</span><b class="now">${tgt}</b>`;
   return `${last}<b class="full">Erstes Mal: ${x.sets[0].r} Wdh. pro Satz. Nimm ein Gewicht, mit dem du die gerade so schaffst. Ab dann gibt die App die Gewichte vor.</b>`;
 }
+// Aufwärmsätze zum Abhaken (freiwillig, zählen nirgends mit)
 function warmHTML(id, x) {
-  const s = x.sets[0], w0 = s.tw != null ? s.tw : s.w, inc = incOf(id);
-  if (!(w0 > 0)) return '';
-  return `Aufwärmen: ${fw(roundW(w0 * 0.5, inc))} kg × 10 · ${fw(roundW(w0 * 0.75, inc))} kg × 5`;
+  const D = S.draft, ids = D.order.filter(k => !D.skip[k]), wp = warmPlan(ids.map(k => entryOf(D.day, k)))[id];
+  if (!wp) return '';
+  const s = x.sets[0], w0 = s.tw != null ? s.tw : s.w, inc = incOf(id), on = (D.wu && D.wu[id]) || [];
+  if (!(w0 > 0)) return `<span class="wl">Aufwärmen</span> ${wp.length} ${wp.length > 1 ? 'leichte, steigernde Sätze' : 'leichter Satz'}`;
+  return `<span class="wl">Aufwärmen</span>${wp.map(([p, r], j) => `<button class="wb${on[j] ? ' on' : ''}" data-act="wu" data-id="${id}" data-i="${j}">${fw(roundW(w0 * p, inc))} kg × ${r}</button>`).join('')}`;
 }
 const wValHTML = s => s.w == null ? 'kg wählen' : `${fw(s.w)}<small>kg</small>`;
 const rValHTML = s => `${s.r}<small>Wdh.</small>`;
@@ -822,7 +829,7 @@ function exSheet(id) {
 // Tauschen: Alternativen aus derselben Gruppe, danach „nur heute“ oder „dauerhaft“
 function swapHTML(id, e) {
   const g = EX[id] && EX[id].g, usedN = new Set(S.draft.order.map(exName)); // nichts, was heute schon dran ist
-  const alts = Object.keys(EX).filter(k => EX[k].g === g && !usedN.has(EX[k].n) && k !== 'sh_kabel2');
+  const alts = Object.keys(EX).filter(k => EX[k].g === g && !usedN.has(EX[k].n) && !EX[k].free && !EX[k].dup && !EX[k].off);
   const seen = new Set(), list = alts.filter(k => !seen.has(EX[k].n) && seen.add(EX[k].n));
   if (!list.length) return '';
   const to = V.swapTo && V.swapTo.id === id ? V.swapTo.to : null;
@@ -1018,6 +1025,7 @@ function act(a, b) {
     case 'ed': V.edit = V.edit && V.edit.id === id && V.edit.i === i ? null : { id, i }; renderMain(); break;
     case 'edclose': V.edit = null; renderMain(); break;
     case 'chk': check(id, i); break;
+    case 'wu': { const D = S.draft; if (!D) break; D.wu = D.wu || {}; const l = D.wu[id] || (D.wu[id] = []); l[i] = !l[i]; saveSoon(); paintEx(id); break; }
     case 'undone': undone(id, i); break;
     case 'swappick': V.swapTo = { id, to: b.dataset.to }; exSheet(id); break;
     case 'swapgo': swapEx(id, b.dataset.to, b.dataset.f === '1'); break;
