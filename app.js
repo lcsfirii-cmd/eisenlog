@@ -1,7 +1,7 @@
 'use strict';
 /* Eisenlog – Oberfläche, Speichern und Sicherung. Gerechnet wird in logic.js. */
 
-const APP_V = '4.0.0';
+const APP_V = '4.1.0';
 const LS_KEY = 'eisenlog-state';
 const DAY_MS = 864e5;
 const $ = id => document.getElementById(id);
@@ -77,7 +77,11 @@ function migrate(s) {
     s.planV = 13;
   }
   if (s.planV === 13 && s.plan) s.planV = 14;
-  if (s.planV === 14 && s.plan) { s.plan = f.plan; s.planCustom = false; s.block = { n: ((s.block && s.block.n) || 0) + 1, start: mondayOf(todayIso()), early: '' }; s.planV = PLAN_V; } // Dezember 2026: 2 Sätze, nur Maschinen und Kabel
+  if (s.planV === 14 && s.plan) { s.plan = f.plan; s.planCustom = false; s.block = { n: ((s.block && s.block.n) || 0) + 1, start: mondayOf(todayIso()), early: '' }; s.planV = 15; } // Dezember 2026: 2 Sätze, nur Maschinen und Kabel
+  if (s.planV === 15 && s.plan) { // Übungen nach seiner Muskel-für-Muskel-Auswahl, Seitheben leichter neu starten
+    s.plan = f.plan; s.planCustom = false; s.planV = PLAN_V;
+    s.restart = {}; for (const id of ['sm_masch', 'sm_masch2', 'sh_kabel', 'sh_kabel2']) s.restart[id] = todayIso();
+  }
   if (s.planV !== PLAN_V && (!s.planCustom || (s.planV || 0) < 5)) { s.plan = f.plan; s.planV = PLAN_V; s.planCustom = false; s.block = null; }
   if (s.ov) for (const d of Object.keys(s.ov)) if (s.ov[d] && !DAY_KEYS.includes(s.ov[d]) && !VAC_KEYS.includes(s.ov[d])) delete s.ov[d];
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
@@ -155,7 +159,13 @@ function optsFor(id) {
   return { days, reset: needsReset(id), bw: !!(EX[id] && EX[id].bw) };
 }
 function planFor(e) {
-  const inc = incOf(e.id), p = nextPlan(e, histW(e.id), inc, optsFor(e.id)), k = p.w / inc;
+  const inc = incOf(e.id), h = histW(e.id), p = nextPlan(e, h, inc, optsFor(e.id));
+  const rs = S.restart && S.restart[e.id];
+  if (rs && h.length && h[0].date < rs) { // einmal leichter neu starten: −15 %, Wdh. in der Mitte der Spanne
+    const w = workWeight(h[0].ex[e.id]);
+    Object.assign(p, { w: r2(Math.max(inc, w + Math.floor((w * 0.85 - w) / inc) * inc)), reps: Array(e.s).fill(clamp(e.lo + 3, e.lo, e.hi)), tag: 'restart' });
+  }
+  const k = p.w / inc;
   if (p.w && Math.abs(k - Math.round(k)) < 0.03) p.w = r2(Math.round(k) * inc); // Rundungsreste wie 7,51 → 7,5
   return p;
 }
@@ -637,6 +647,7 @@ function tagHTML(p) {
     : t === 'reset' ? '<span class="tag down">Hängt: 10 % leichter, volle Spanne</span>'
     : t === 'deload' ? '<span class="tag new">Entlastung</span>'
     : t === 'new' ? '<span class="tag new">Erstes Mal</span>'
+    : t === 'restart' ? '<span class="tag new">Leichter neu starten</span>'
     : t === 'confirm' ? '<span class="tag new">Bestätigen: alle Sätze nochmal oben, dann mehr Gewicht</span>'
     : t === 'bwmax' ? '<span class="tag up">Oben angekommen: langsamer ablassen oder Beine gestreckter</span>' : '';
 }

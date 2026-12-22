@@ -31,7 +31,7 @@ const EX = {
   sm_masch2: { n: 'Seitheben-Maschine, Extra-Runde', g: 'seitl', m: 'side', dup: true },
   rev_bf: { n: 'Reverse Butterfly', g: 'hinten', m: 'rear', r: [12, 20, 'iso', 60] },
   rev_kabel: { n: 'Reverse Flys am Kabel', g: 'hinten', m: 'rear', inc: 0.625, r: [12, 20, 'iso', 75] },
-  face_pull: { n: 'Face Pulls', g: 'hinten', m: 'rear', m2: ['side'], r: [12, 20, 'iso', 60] },
+  face_pull: { n: 'Face Pulls', g: 'hinten', m: 'rear', m2: ['side'], off: true },
   rev_kh: { n: 'Vorgebeugte KH-Reverse-Flys', g: 'hinten', m: 'rear', inc: 2.5, free: true },
   hs_incl: { n: 'Iso-Lateral Incline (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'], r: [6, 10, 'main', 150] },
   hs_incl2: { n: 'Iso-Lateral Incline (Hammer Strength)', g: 'brust_dr', m: 'chest', m2: ['tri'], dup: true },
@@ -58,6 +58,7 @@ const EX = {
   row_kabel: { n: 'Kabelrudern eng', g: 'rudern', m: 'back', m2: ['bi', 'rear'], r: [8, 12, 'comp', 120] },
   row_einarm: { n: 'Kabelrudern einarmig', g: 'rudern', m: 'back', m2: ['bi', 'rear'], r: [10, 12, 'comp', 90] },
   row_breit: { n: 'Kabelrudern breit', g: 'rudern', m: 'back', m2: ['rear', 'bi'], r: [8, 12, 'comp', 120] },
+  hs_lowrow: { n: 'Low Row (Hammer Strength)', g: 'rudern', m: 'back', m2: ['bi', 'rear'], r: [8, 12, 'comp', 120] },
   row_masch: { n: 'Rudermaschine mit Scheiben, breit', g: 'rudern', m: 'back', m2: ['rear', 'bi'], r: [8, 12, 'comp', 120] },
   rstr: { n: 'Rückenstrecker-Maschine', g: 'unt_ruecken', m: 'low', r: [10, 15, 'iso', 90] },
   pend_do: { n: 'Pendulum / V-Squat', g: 'quads_dr', m: 'quads', off: true },
@@ -71,11 +72,11 @@ const EX = {
   bb_lieg: { n: 'Beinbeuger liegend', g: 'hams', m: 'hams', r: [8, 12, 'iso', 90] },
   rdl: { n: 'Rumänisches Kreuzheben mit Kurzhanteln', g: 'hams', m: 'hams', m2: ['low'], inc: 2.5, free: true },
   adduktoren: { n: 'Adduktoren-Maschine', g: 'add', m: 'add', r: [12, 15, 'iso', 60] },
-  abduktoren: { n: 'Abduktoren-Maschine', g: 'abd', m: 'glute', r: [15, 20, 'iso', 60] },
+  abduktoren: { n: 'Abduktoren-Maschine', g: 'abd', m: 'glute', off: true },
   waden_steh: { n: 'Wadenheben stehend', g: 'waden', m: 'calves', r: [12, 20, 'iso', 60] },
   waden: { n: 'Wadenheben sitzend', g: 'waden', m: 'calves', r: [12, 20, 'iso', 60] },
   waden_presse: { n: 'Wadenheben an der Beinpresse', g: 'waden', m: 'calves', r: [10, 15, 'iso', 60] },
-  curl_schraeg: { n: 'Schrägbank-Curls Kurzhanteln', g: 'bizeps', m: 'bi', inc: 2.5, free: true },
+  curl_schraeg: { n: 'KH-Curls im Sitzen (Schrägbank)', g: 'bizeps', m: 'bi', inc: 2.5, r: [10, 15, 'iso', 75] },
   scott: { n: 'Scott-Curls Maschine', g: 'bizeps', m: 'bi', r: [8, 12, 'iso', 75] },
   curl_kabel: { n: 'Kabel-Curls', g: 'bizeps', m: 'bi', r: [10, 15, 'iso', 75] },
   hammer_kabel: { n: 'Hammercurls am Kabel (Seil)', g: 'bizeps', m: 'bi', r: [10, 15, 'iso', 75] },
@@ -89,17 +90,17 @@ const EX = {
   tri_einarm: { n: 'Trizeps einarmig mit Schlaufe', g: 'trizeps', m: 'tri', r: [12, 20, 'iso', 60] },
   tri_sz: { n: 'Trizeps-Drücken SZ-Stange am Kabel', g: 'trizeps', m: 'tri', r: [10, 15, 'iso', 75] },
 };
-const PLAN_V = 15;
+const PLAN_V = 16;
 // Rolle: main = schwere Hauptübung (1–2 im Tank), comp = Grundübung (1–2 im Tank), iso = bis zum Versagen
 const REST = { main: 150, comp: 120, iso: 75 };
 const KNEE = 'Bauch fest, Rücken flach, aus der Ferse drücken, Füße breit';
 // Plan ab Dezember 2026: [id, Sätze, Wdh. von, bis, Rolle, Lengthened Partials, Hinweis, Pause in s]
 const PLAN_RAW = {
-  ober: ['Oberkörper', 'Schultern, Brust, Rücken, Arme', [
+  ober: ['Oberkörper', 'Seitheben zuerst, dann schwer drücken und rudern', [
     ['sm_masch', 2, 12, 20, 'iso', 0, '', 75],
     ['hs_incl', 2, 6, 10, 'main', 0, 'Gewicht pro Seite', 150],
     ['row_kabel', 2, 8, 12, 'comp', 0, 'Zughilfen', 120],
-    ['sd_masch', 2, 8, 12, 'comp', 0, 'Gewicht pro Seite', 120],
+    ['hs_bench2', 2, 8, 12, 'comp', 0, 'Gewicht pro Seite', 120],
     ['lat_einarm', 2, 10, 15, 'comp', 0, 'Ellbogen Richtung Hüfte', 90],
     ['butterfly', 2, 10, 15, 'iso', 0, '', 75],
     ['sh_kabel', 2, 12, 20, 'iso', 0, 'Handgelenkschlaufe', 75],
@@ -109,7 +110,7 @@ const PLAN_RAW = {
   unter: ['Unterkörper', 'Quads, Beinbeuger, Waden, unterer Rücken, Bauch', [
     ['bb_lieg', 2, 8, 12, 'iso', 0, 'Zuerst, wärmt die Knie auf', 90],
     ['presse_schraeg', 2, 6, 10, 'main', 0, KNEE + '. Gewicht pro Seite', 150],
-    ['presse', 2, 10, 15, 'comp', 0, KNEE, 120],
+    ['presse_tief', 2, 8, 12, 'comp', 0, 'Füße tief und eng. ' + KNEE, 120],
     ['strecker', 2, 12, 15, 'iso', 0, 'Letzter Satz: Drop-Satz, nur den ersten Teil eintragen', 75],
     ['bb_sitz', 2, 10, 15, 'iso', 0, '', 75],
     ['adduktoren', 2, 12, 15, 'iso', 0, '', 60],
@@ -117,36 +118,34 @@ const PLAN_RAW = {
     ['rstr', 2, 10, 15, 'iso', 0, '', 90],
     ['crunch', 2, 10, 15, 'iso', 0, 'Gegen das Hohlkreuz', 60],
     ['sm_masch2', 2, 15, 20, 'iso', 0, 'Extra-Runde Schultern', 60]]],
-  push: ['Push', 'Brust, Schultern, Trizeps', [
+  push: ['Push', 'Schwer drücken zuerst, dann Schultern und Trizeps', [
     ['hs_bench', 2, 6, 10, 'main', 0, 'Gewicht pro Seite', 150],
     ['mp_incl', 2, 8, 12, 'comp', 0, 'Gewicht pro Seite, ohne Stange', 120],
+    ['mp_sd', 2, 6, 10, 'comp', 0, 'Gewicht pro Seite, ohne Stange', 120],
     ['sm_masch', 2, 12, 20, 'iso', 0, '', 75],
-    ['sd_steck', 2, 8, 12, 'comp', 0, '', 120],
     ['kabel_fly', 2, 12, 15, 'iso', 0, 'Von unten nach oben (obere Brust)', 75],
     ['sh_kabel2', 2, 15, 20, 'iso', 0, 'Handgelenkschlaufe', 60],
-    ['dip_masch', 2, 8, 12, 'comp', 0, '', 90],
+    ['rev_bf', 2, 12, 20, 'iso', 0, '', 60],
     ['tri_oh', 2, 10, 15, 'iso', 0, '', 75],
-    ['tri_stange', 2, 10, 15, 'iso', 0, '', 75]]],
-  pull: ['Pull', 'Rücken, hintere Schulter, Bizeps', [
+    ['tri_einarm', 2, 12, 20, 'iso', 0, '', 60]]],
+  pull: ['Pull', 'Rücken-Masse: Dicke und Breite, hintere Schulter, Bizeps', [
     ['tbar', 2, 6, 10, 'main', 0, 'Zughilfen', 150],
     ['lat_breit', 2, 8, 12, 'comp', 0, 'Zughilfen', 120],
+    ['hs_lowrow', 2, 8, 12, 'comp', 0, 'Gewicht pro Seite', 120],
     ['lat_eng', 2, 10, 12, 'comp', 0, '', 90],
     ['row_einarm', 2, 10, 12, 'comp', 0, '', 90],
-    ['pullover', 2, 12, 15, 'iso', 0, '', 75],
+    ['pullover', 2, 12, 15, 'iso', 0, 'Arme fast gestreckt, oben weit in die Dehnung', 75],
     ['rev_bf', 2, 12, 20, 'iso', 0, '', 60],
-    ['face_pull', 2, 12, 20, 'iso', 0, '', 60],
     ['sh_kabel2', 2, 15, 20, 'iso', 0, 'Extra-Runde Schultern', 60],
-    ['rstr', 2, 10, 15, 'iso', 0, '', 90],
     ['scott', 2, 8, 12, 'iso', 0, '', 75],
-    ['hammer_kabel', 2, 10, 15, 'iso', 0, '', 75]]],
-  beine: ['Beine', 'Beinbeuger, Po, Quads, Adduktoren, Waden, Bauch', [
+    ['curl_schraeg', 2, 10, 15, 'iso', 0, 'Im Sitzen auf der Schrägbank, Gewicht pro Hantel', 75]]],
+  beine: ['Beine', 'Beinbeuger, Quads, Waden, Adduktoren, Bauch', [
     ['bb_lieg', 2, 8, 12, 'iso', 0, 'Zuerst, wärmt die Knie auf', 90],
     ['presse_schraeg', 2, 6, 10, 'main', 0, KNEE + '. Gewicht pro Seite', 150],
-    ['presse_so', 2, 10, 15, 'comp', 0, 'Mehr Po. ' + KNEE, 120],
+    ['presse_so', 2, 10, 15, 'comp', 0, 'Füße hoch und breit, mehr Po. ' + KNEE, 120],
     ['bb_sitz', 2, 10, 15, 'iso', 0, 'Anderer Winkel, mehr Dehnung', 75],
     ['strecker', 2, 12, 15, 'iso', 0, '', 75],
     ['adduktoren', 2, 12, 15, 'iso', 0, '', 60],
-    ['abduktoren', 2, 15, 20, 'iso', 0, 'Seitlicher Po', 60],
     ['waden', 2, 12, 20, 'iso', 0, '', 60],
     ['waden_presse', 2, 10, 15, 'iso', 0, 'Zweiter Winkel, Bein gestreckt', 60],
     ['rstr', 2, 10, 15, 'iso', 0, '', 90],
