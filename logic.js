@@ -4,8 +4,8 @@
    Die App braucht keine Bewertungen: Sie liest nur, ob die Ziele geschafft wurden. */
 
 const DAY_KEYS = ['ober', 'unter', 'push', 'pull', 'beine'];
-const VAC_KEYS = [];
-const VAC = { end: '2026-12-03', days: {} };
+// Freiwillige Einheit für Ruhetage. Steht in keinem Wochenplan und zählt nicht beim Volumen des Blocks.
+const XTRA_KEYS = ['extra'];
 // Wochentag (0 = Sonntag) → Einheit. Mo und Mi frei.
 const WEEK0 = { 2: 'ober', 4: 'unter', 5: 'push', 6: 'pull', 0: 'beine' };
 const STEPS = [0.625, 1.25, 2, 2.5, 5, 10];
@@ -90,7 +90,7 @@ const EX = {
   tri_einarm: { n: 'Trizeps einarmig mit Schlaufe', g: 'trizeps', m: 'tri', r: [12, 20, 'iso', 60] },
   tri_sz: { n: 'Trizeps-Drücken SZ-Stange am Kabel', g: 'trizeps', m: 'tri', r: [10, 15, 'iso', 75] },
 };
-const PLAN_V = 16;
+const PLAN_V = 17;
 // Rolle: main = schwere Hauptübung (1–2 im Tank), comp = Grundübung (1–2 im Tank), iso = bis zum Versagen
 const REST = { main: 150, comp: 120, iso: 75 };
 const KNEE = 'Bauch fest, Rücken flach, aus der Ferse drücken, Füße breit';
@@ -150,11 +150,21 @@ const PLAN_RAW = {
     ['waden_presse', 2, 10, 15, 'iso', 0, 'Zweiter Winkel, Bein gestreckt', 60],
     ['rstr', 2, 10, 15, 'iso', 0, '', 90],
     ['crunch', 2, 10, 15, 'iso', 0, '', 60]]],
+  extra: ['Arme + seitliche Schulter', 'Extra für Ruhetage: nur kleine Muskeln, die sich schnell erholen', [
+    ['sm_masch', 2, 12, 20, 'iso', 0, '', 75],
+    ['sh_kabel', 2, 12, 20, 'iso', 0, 'Handgelenkschlaufe', 75],
+    ['scott', 2, 8, 12, 'iso', 0, '', 75],
+    ['tri_oh', 2, 10, 15, 'iso', 0, '', 75],
+    ['curl_schraeg', 2, 10, 15, 'iso', 0, 'Im Sitzen auf der Schrägbank, Gewicht pro Hantel', 75],
+    ['tri_seil', 2, 10, 15, 'iso', 0, '', 75],
+    ['curl_kabel', 2, 10, 15, 'iso', 0, '', 75],
+    ['tri_einarm', 2, 12, 20, 'iso', 0, '', 60],
+    ['sh_kabel2', 2, 15, 20, 'iso', 0, 'Letzte Runde Schultern', 60]]],
 };
 
 function makePlan() {
   const p = {};
-  for (const k of DAY_KEYS) {
+  for (const k of DAY_KEYS.concat(XTRA_KEYS)) {
     const [n, f, x] = PLAN_RAW[k];
     p[k] = { n, f, x: x.map(([id, s, lo, hi, role, lp, h, rest]) => ({ id, s, lo, hi, role, rest: rest || REST[role], lp: !!lp, h })) };
   }

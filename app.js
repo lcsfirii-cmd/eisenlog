@@ -1,7 +1,7 @@
 'use strict';
 /* Eisenlog – Oberfläche, Speichern und Sicherung. Gerechnet wird in logic.js. */
 
-const APP_V = '4.1.0';
+const APP_V = '4.2.0';
 const LS_KEY = 'eisenlog-state';
 const DAY_MS = 864e5;
 const $ = id => document.getElementById(id);
@@ -13,7 +13,7 @@ const fw = w => w == null ? '–' : String(r2(w)).replace('.', ',');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WDN = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const WDS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const SHORT = { ober: 'Ober', unter: 'Unter', push: 'Push', pull: 'Pull', beine: 'Beine' };
+const SHORT = { ober: 'Ober', unter: 'Unter', push: 'Push', pull: 'Pull', beine: 'Beine', extra: 'Arme' };
 const OLD_DAYS = { obA: 'Oberkörper A', beinA: 'Beine A', arme: 'Schultern + Arme', beinB: 'Beine B', obB: 'Oberkörper B', pushA: 'Push A', pullA: 'Pull A', pushB: 'Push B', pullB: 'Pull B' };
 const BLOCK_WEEKS = 6; // 5 Wochen Aufbau + 1 Entlastungswoche
 const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -70,20 +70,22 @@ function migrate(s) {
     for (const k in s.plan) for (const e of s.plan[k].x || []) if (e.id === 'row_breit') { e.id = 'row_masch'; e.h = 'Gewicht pro Seite, breiter Griff'; }
     s.planV = 12;
   }
-  if (s.planV === 12 && s.plan) {
-    for (const k of VAC_KEYS) if (!s.plan[k]) s.plan[k] = f.plan[k];
-    s.ov = s.ov || {};
-    for (const [dt, k] of Object.entries(VAC.days)) if (dt >= todayIso() && !(dt in s.ov)) s.ov[dt] = k;
-    s.planV = 13;
-  }
-  if (s.planV === 13 && s.plan) s.planV = 14;
+  if ((s.planV === 12 || s.planV === 13) && s.plan) s.planV = 14;
   if (s.planV === 14 && s.plan) { s.plan = f.plan; s.planCustom = false; s.block = { n: ((s.block && s.block.n) || 0) + 1, start: mondayOf(todayIso()), early: '' }; s.planV = 15; } // Dezember 2026: 2 Sätze, nur Maschinen und Kabel
   if (s.planV === 15 && s.plan) { // Übungen nach seiner Muskel-für-Muskel-Auswahl, Seitheben leichter neu starten
-    s.plan = f.plan; s.planCustom = false; s.planV = PLAN_V;
-    s.restart = {}; for (const id of ['sm_masch', 'sm_masch2', 'sh_kabel', 'sh_kabel2']) s.restart[id] = todayIso();
+    s.plan = f.plan; s.planCustom = false; s.planV = 16;
+  }
+  if (s.planV === 16 && s.plan) { // Extra-Einheit für Ruhetage; Seitheben leichter, falls das seit dem 22.12. noch nicht passiert ist
+    s.plan.extra = f.plan.extra;
+    s.restart = {};
+    for (const id of ['sm_masch', 'sm_masch2', 'sh_kabel', 'sh_kabel2']) {
+      const h = histOf(s.sessions || [], id), neu = h.find(x => x.date >= '2026-12-22'), alt = h.find(x => x.date < '2026-12-22');
+      if (!neu || !alt || workWeight(neu.ex[id]) > workWeight(alt.ex[id]) * 0.92) s.restart[id] = todayIso();
+    }
+    s.planV = PLAN_V;
   }
   if (s.planV !== PLAN_V && (!s.planCustom || (s.planV || 0) < 5)) { s.plan = f.plan; s.planV = PLAN_V; s.planCustom = false; s.block = null; }
-  if (s.ov) for (const d of Object.keys(s.ov)) if (s.ov[d] && !DAY_KEYS.includes(s.ov[d]) && !VAC_KEYS.includes(s.ov[d])) delete s.ov[d];
+  if (s.ov) for (const d of Object.keys(s.ov)) if (s.ov[d] && !DAY_KEYS.includes(s.ov[d]) && !XTRA_KEYS.includes(s.ov[d])) delete s.ov[d];
   for (const k in f) if (s[k] === undefined) s[k] = f[k];
   if (!s.block) s.block = { n: 1, start: mondayOf(todayIso()), early: '' };
   if (!s.stagFix) { for (const id of Object.keys(s.stag)) if (histOf(s.sessions, id).filter(x => !x.deload).slice(0, 4).some(x => sessStatus(x.ex[id]) === 'hit')) delete s.stag[id]; s.stagFix = 1; }
@@ -150,7 +152,7 @@ function isDeload(date) { return blockWeek(date) === BLOCK_WEEKS || (!!S.block.e
 const pace = () => paceOf(S.sessions);
 // Pause = längste Lücke ohne jedes Training seit dem letzten Mal dieser Übung (Übung nur ausgelassen zählt nicht)
 function optsFor(id) {
-  const all = hist(id), t = todayIso();
+  const all = histW(id), t = todayIso();
   let days = 0;
   if (all.length) {
     const ds = [...new Set(S.sessions.map(s => s.date).filter(x => x >= all[0].date && x <= t))].sort().concat(t);
@@ -184,7 +186,8 @@ function findEntry(id) {
   return null;
 }
 const hist = id => histOf(S.sessions, id);
-const histW = id => hist(id).filter(s => !s.deload);
+// Für die Ziele: ohne Entlastung. Die Extra-Einheit darf nur helfen: War da ein Muskel müde, ändert das keine Vorgabe.
+const histW = id => hist(id).filter(s => !s.deload && !(XTRA_KEYS.includes(s.day) && ['miss', 'bad'].includes(sessStatus(s.ex[id]))));
 const hasDone = D => !!D && D.order.some(id => D.ex[id].sets.some(s => s.done));
 const sessById = id => S.sessions.find(s => s.id === id);
 const restTxt = sec => sec >= 120 ? `${fw(sec / 60)} Min` : `${sec} s`;
@@ -502,7 +505,7 @@ function earlyDeloadDue() {
     const to = iso(new Date(dateOf(from).getTime() + 7 * DAY_MS));
     let n = 0, f = 0;
     for (const s of S.sessions) {
-      if (s.deload || s.date < from || s.date >= to) continue;
+      if (s.deload || XTRA_KEYS.includes(s.day) || s.date < from || s.date >= to) continue;
       for (const id in s.ex) {
         const prev = histW(id).find(o => sessTime(o) < sessTime(s));
         if (!prev) continue;
@@ -581,7 +584,7 @@ function renderMain() {
 
 function pickChips(date, cur) {
   const planned = WEEK0[dateOf(date).getDay()] || '';
-  return `<div class="pick">${DAY_KEYS.concat(date <= VAC.end ? VAC_KEYS : []).map(k => `<button data-act="pickday" data-date="${date}" data-k="${k}"${k === cur ? ' class="on"' : ''}>${esc(dayName(k))}</button>`).join('')}<button data-act="pickday" data-date="${date}" data-k=""${!cur ? ' class="on"' : ''}>Ruhetag</button></div>`
+  return `<div class="pick">${XTRA_KEYS.concat(DAY_KEYS).map(k => `<button data-act="pickday" data-date="${date}" data-k="${k}"${k === cur ? ' class="on"' : ''}>${esc(dayName(k))}</button>`).join('')}<button data-act="pickday" data-date="${date}" data-k=""${!cur ? ' class="on"' : ''}>Ruhetag</button></div>`
     + (date in S.ov ? `<button class="link" data-act="pickday" data-date="${date}" data-k="plan">Zurück zum normalen Plan (${planned ? esc(dayName(planned)) : 'Ruhetag'})</button>` : '');
 }
 
@@ -590,7 +593,9 @@ function renderRest() {
   let nx = null;
   for (let i = 1; i <= 7 && !nx; i++) { const d = new Date(n); d.setDate(n.getDate() + i); const k = dayFor(iso(d)); if (k) nx = { k, d }; }
   $('hero').innerHTML = `<div class="eyebrow">${WDN[n.getDay()]} · heute</div><h1>Ruhetag</h1>${nx ? `<p>Nächste Einheit: ${WDN[nx.d.getDay()]}, ${esc(dayName(nx.k))}.</p>` : ''}`;
-  $('list').innerHTML = `<div class="card"><h2>Trotzdem trainieren?</h2><p>Wähl die Einheit für heute. Das gilt nur für heute.</p>${pickChips(todayIso(), null)}</div>`;
+  const ex = S.plan.extra;
+  $('list').innerHTML = `${ex ? `<div class="card"><h2>Trotzdem Bock?</h2><p>${esc(ex.n)}: ${ex.x.length} Übungen, ca. ${estPlan(ex.x)} Min. Kleine Muskeln, die sich schnell erholen.</p><button class="btn primary" data-act="pickday" data-date="${todayIso()}" data-k="extra">${esc(ex.n)} starten</button></div>` : ''}
+    <div class="card"><h2>Was anderes trainieren?</h2><p>Gilt nur für heute.</p>${pickChips(todayIso(), null)}</div>`;
 }
 
 function renderTraining(D) {
@@ -731,7 +736,7 @@ function renderSummary(s) {
       const top = s.ex[id].reduce((a, x) => e1(x.w, x.r, x.f) > e1(a.w, a.r, a.f) ? x : a);
       prs.push(`<li><span>${esc(exName(id))}</span><span class="pr">${fw(top.w)} kg × ${top.r}</span></li>`);
     }
-    const h = histW(id);
+    const h = hist(id);
     if (!h.length || h[0].id !== s.id) continue; // „Nächstes Mal“ nur für die neueste Einheit
     if (s.deload) continue;
     const p = planFor(entryOf(k, id));
@@ -911,7 +916,8 @@ function setSheet() {
     <p class="sec">Darstellung</p>
     <div class="pick">${[['auto', 'Wie iPhone'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, n]) => `<button data-act="theme" data-v="${k}"${S.theme === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
     <p class="sec">Info</p>
-    <p class="note">${S.sessions.length} Trainings gespeichert · Version ${APP_V}${V.persist ? ' · Speicher dauerhaft' : ''}</p>`);
+    <p class="note">${S.sessions.length} Trainings gespeichert · Version ${APP_V}${V.persist ? ' · Speicher dauerhaft' : ''}</p>
+    <button class="btn ghost" data-act="checkupd">Nach Update suchen</button>`);
 }
 
 /* ---------- Sicherung: Export und Import ---------- */
@@ -997,7 +1003,7 @@ function importText(txt) {
   S.inc = Object.assign(cleanMap(j.inc, v => typeof v === 'number' && v > 0 && v <= 20), S.inc);
   if (j.app === 'eisenlog') {
     const ov = {};
-    if (j.ov && typeof j.ov === 'object') for (const d of Object.keys(j.ov)) if (DATE_RE.test(d) && (j.ov[d] === '' || DAY_KEYS.includes(j.ov[d]) || VAC_KEYS.includes(j.ov[d]))) ov[d] = j.ov[d];
+    if (j.ov && typeof j.ov === 'object') for (const d of Object.keys(j.ov)) if (DATE_RE.test(d) && (j.ov[d] === '' || DAY_KEYS.includes(j.ov[d]) || XTRA_KEYS.includes(j.ov[d]))) ov[d] = j.ov[d];
     S.ov = Object.assign(ov, S.ov);
     const have = new Set(S.bw.map(p => p.d));
     if (Array.isArray(j.bw)) for (const p of j.bw) if (p && DATE_RE.test(p.d) && p.kg > 30 && p.kg < 250 && !have.has(p.d)) S.bw.push({ d: p.d, kg: r2(+p.kg) });
@@ -1077,7 +1083,8 @@ function act(a, b) {
     case 'paste': V.paste = !V.paste; V.msg = ''; setSheet(); if (V.paste) setTimeout(() => $('pasteTxt') && $('pasteTxt').focus(), 50); break;
     case 'pastego': showImport(importText($('pasteTxt').value)); break;
     case 'theme': S.theme = b.dataset.v; applyTheme(); save(); setSheet(); break;
-    case 'update': flush(); if (V.update) V.update.postMessage('skip'); break;
+    case 'update': applyUpdate(); break;
+    case 'checkupd': checkUpdate(); break;
   }
 }
 
@@ -1161,16 +1168,36 @@ window.addEventListener('pagehide', () => { if (S) flush(); });
 
 /* ---------- Offline und Updates ---------- */
 
+// Neue Version einschalten: die App lädt sich danach selbst neu
+function applyUpdate() {
+  flush();
+  navigator.serviceWorker.getRegistration().then(reg => { const w = (reg && reg.waiting) || V.update; if (w) w.postMessage('skip'); }).catch(() => {});
+}
+// Ohne Nachfrage nur, wenn gerade nichts verloren geht: kein laufendes Training, nichts offen, nichts wird getippt
+const idle = () => !hasDone(S.draft) && $('sheet').hidden && !V.edit && !V.fin && document.body.dataset.tab !== 'food' && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+async function checkUpdate() {
+  const say = (ok, t) => { V.msgOk = ok; V.msg = t; if (V.sheet && V.sheet.t === 'set') setSheet(); };
+  if (!('serviceWorker' in navigator)) return say(false, 'Updates gehen in diesem Browser nicht.');
+  say(true, 'Suche nach einer neuen Version …');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update();
+    if (reg.installing) await new Promise(res => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state !== 'installing') res(); }); });
+    if (!reg.waiting) return say(true, `Du hast die neueste Version (${APP_V}).`);
+    if (hasDone(S.draft)) return say(true, 'Neue Version ist da. Beende erst dein Training, dann oben auf „Aktualisieren“ tippen.');
+    applyUpdate();
+  } catch (e) { say(false, 'Das hat nicht geklappt. Hast du Internet?'); }
+}
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   const hadCtl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
-    const found = w => { V.update = w; renderBanner(); };
+    const found = w => { V.update = w; if (idle()) applyUpdate(); else renderBanner(); };
     const watch = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) found(w); }); };
     if (reg.waiting && hadCtl) found(reg.waiting);
     watch(reg.installing); // Update lief schon beim Laden der Seite an
     reg.addEventListener('updatefound', () => watch(reg.installing));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (reg.waiting && V.update && idle()) applyUpdate(); else reg.update().catch(() => {}); });
   }).catch(() => {});
   let done = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtl || done) return; done = true; location.reload(); });
